@@ -71,7 +71,7 @@ def enable_autostart(project_dir: Path, port: int) -> None:
         pattern = re.compile(rf"(?m)^\s*{re.escape(key)}\s*=\s*[^\r\n]*$")
         replacement = f"{key}={value}"
         if pattern.search(group):
-            group = pattern.sub(replacement, group, count=1)
+            group = pattern.sub(lambda _: replacement, group)
         else:
             if group and not group.endswith("\n"):
                 group += "\n"
@@ -130,7 +130,7 @@ def update_toml_section(document: str, section: str, settings: dict) -> str:
     The section ends at the next TOML table (including its subtables). This function
     intentionally avoids altering nested tool approval tables.
     """
-    match_header = re.compile(r"(?m)^\s*\[([^\]\r\n]+)\]\s*(?:#.*)?$")
+    match_header = re.compile(r"(?m)^[ \t]*\[(\[?[^\]\r\n]+\]?)\][ \t]*(?:#.*)?$")
     matches = list(match_header.finditer(document))
     target = next((i for i, m in enumerate(matches) if m.group(1).strip() == section), None)
     if target is None:
@@ -139,18 +139,24 @@ def update_toml_section(document: str, section: str, settings: dict) -> str:
         return document + spacer + f"[{section}]\n" + body
     header = matches[target]
     start = header.end()
+    # Keep the header newline outside the editable body.
+    if document[start:start + 1] == "\n":
+        start += 1
     end = matches[target+1].start() if target+1 < len(matches) else len(document)
     body = document[start:end]
+    prefix = document[:start]
+    if not prefix.endswith("\n"):
+        prefix += "\n"
     for key, value in settings.items():
         pattern = re.compile(rf"(?m)^\s*{re.escape(key)}\s*=\s*[^\r\n]*$")
         replacement = f"{key} = {value}"
         if pattern.search(body):
-            body = pattern.sub(replacement, body, count=1)
+            body = pattern.sub(lambda _: replacement, body, count=1)
         else:
             if body and not body.endswith("\n"):
                 body += "\n"
             body += replacement + "\n"
-    return document[:start] + body + document[end:]
+    return prefix + body + document[end:]
 
 
 def merge_codex_config(project_dir: Path, port: int, marketplace: str) -> None:
@@ -162,7 +168,7 @@ def merge_codex_config(project_dir: Path, port: int, marketplace: str) -> None:
         "startup_timeout_sec": "30",
         "tool_timeout_sec": "120",
     })
-    content = update_toml_section(content, f'plugins."{PLUGIN_NAME}@{marketplace}"', {"enabled": "true"})
+    content = update_toml_section(content, 'plugins.' + json.dumps(f"{PLUGIN_NAME}@{marketplace}"), {"enabled": "true"})
     write_text_if_changed(config, content)
 
 

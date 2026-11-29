@@ -1,18 +1,30 @@
 ---
 name: unreal-mcp
-description: Inspect and modify a live Unreal Engine project through its Unreal MCP server. Use for creating or editing levels, actors, Blueprints, widgets, assets, materials, Niagara, Sequencer, animation, gameplay systems, or running editor tests; not for unrelated conceptual questions.
+description: Automatically locate and launch Unreal Editor for project or environment creation requests, then inspect and modify the project through Unreal MCP. Use for creating or editing levels, actors, Blueprints, widgets, assets, materials, Niagara, Sequencer, animation, gameplay systems, or running editor tests; not for unrelated conceptual questions.
 ---
 
 # Unreal MCP for Codex
 
 This skill guides Codex when working with Epic's `ModelContextProtocol` and `AllToolsets` Unreal Editor plugins. In Unreal Engine 5.9, Codex may run inside **Window > Unreal Assistant** through ACP; alternatively, a local Codex client can reach `http://127.0.0.1:8000/mcp` through its own MCP configuration.
 
+## Resource-aware execution
+
+Before launch and during substantial scene construction, follow [resource management](references/resource-management.md). Low free RAM alone is not a blocker: adapt workload, save progress, and continue while the editor is healthy.
+
+## Automatic startup for creation requests
+
+When the user asks to create an Unreal project, game, level, or environment, treat opening the required editor as part of the request. Do not stop merely because Unreal is closed or MCP is disconnected. Follow [automatic startup](references/automatic-startup.md) to discover the engine, resolve or create the project, launch it, and establish a live connection before authoring content.
+
 ## Start by establishing reality
 
-1. Confirm `unreal-mcp` is connected. If missing, do not pretend tools ran; follow `references/setup.md`.
+1. Confirm `unreal-mcp` is connected. If missing, perform `references/automatic-startup.md` first; use `references/setup.md` for remaining connection setup. Never pretend tools ran.
 2. Discover available toolsets. Versions differ: recent servers may expose `list_toolsets`, `describe_toolsets`, `describe_tools`, and `call_tool`; some prior builds expose `describe_toolset` instead. Inspect actual live schemas rather than assuming a name or parameter.
 3. Identify the active Unreal editor project and level, particularly if several editors are open. Ask for the user's intended project only if ambiguous after inspecting tools/metadata.
 4. Perform one read-only tool call to validate the editor is live (e.g., actors or selections). A connected proxy or cached catalog alone is insufficient proof.
+
+## Automatic saving and recovery
+
+Save task-owned assets and levels after creation and each coherent build stage without waiting for a manual save request. Verify package dirty state and disk persistence. For an untitled active level, use Save Current Level As to preserve it under a unique `/Game/Recovery/` name before switching maps. Do not discard it or disable the state guard. If native tools cannot save an untitled level, use the editor UI when available; ask only when the actual save cannot be completed. Preserve all unrelated packages and avoid blanket Save All. After a successful build, reload the map, verify expected actors and assets, and set the project startup map to the completed scene. When available, use AutoSaveManager, EditorStateGuard, and LevelTransaction with the real project paths and task-owned package list. Check interrupted operations before retrying and never substitute an always-false verification callback.
 
 ## Create and edit
 
